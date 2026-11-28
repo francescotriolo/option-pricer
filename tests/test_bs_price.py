@@ -1,0 +1,36 @@
+import pytest
+from math import exp
+from scipy.stats import norm
+from bs_price import bs_price, compute_d1_d2
+
+def test_hull_call():
+    price = bs_price(42, 40, 0.5, 0.10, 0.20, "call")
+    assert price == pytest.approx(4.759, abs=1e-3)
+
+def test_hull_put():
+    price = bs_price(42, 40, 0.5, 0.10, 0.20, "put")
+    assert price == pytest.approx(0.809, abs=1e-3)
+
+def test_deep_itm_call_is_intrinsic_value():
+    S, K, T, r, sigma = 100, 40, 0.1, 0.10, 0.20
+    expected = S - K * exp(-r * T)
+    assert bs_price(S, K, T, r, sigma, "call") == pytest.approx(expected, abs=1e-2)
+
+def test_deep_otm_call_is_almost_zero():
+    S, K, T, r, sigma = 10, 100, 0.1, 0.10, 0.20
+    assert bs_price(S, K, T, r, sigma, "call") == pytest.approx(0, abs=1e-2)
+
+@pytest.mark.parametrize("S, K, T, r, sigma", [
+    (80, 67, 0.7, 0.10, 0.30),
+    (100, 20, 0.2, 0.10, 0.15),
+    (10, 50, 0.5, 0.20, 0.40),
+])
+
+def test_put_matches_direct_formula(S, K, T, r, sigma):
+    d1, d2 = compute_d1_d2(S, K, T, r, sigma)
+    direct = K * exp(-r * T) * norm.cdf(-d2) - S * norm.cdf(-d1)
+    assert bs_price(S, K, T, r, sigma, "put") == pytest.approx(direct)
+
+def test_invalid_option_type_raises():
+    with pytest.raises(ValueError):
+        bs_price(42, 40, 0.5, 0.10, 0.20, "banana")
