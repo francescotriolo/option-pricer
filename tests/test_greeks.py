@@ -82,14 +82,22 @@ def test_delta_put_between_minus_one_and_zero():
 
 def test_delta_next_to_one_for_big_S():
     K, T, r, sigma = 40, 0.5, 0.10, 0.20
-    S = 200         #d1 ≈ 11.8, so N(d1) is 1.0 to double precision
+    S = 200 # d1 ≈ 11.8, so N(d1) is 1.0 to double precision
     assert delta(S, K, T, r, sigma, "call") == pytest.approx(1, abs=1e-12)
 
 def test_delta_next_to_zero_for_small_S():
     K, T, r, sigma = 40, 0.5, 0.10, 0.20
-    S = 8       #d1 ≈ -11.0, so N(d1) is approximately 0
+    S = 8  # d1 ≈ -11.0, so N(d1) is approximately 0
     assert delta(S, K, T, r, sigma, "call") == pytest.approx(0, abs=1e-12)
 
 def test_invalid_option_type_raises_delta():
     with pytest.raises(ValueError):
         delta(42, 40, 0.5, 0.10, 0.20, "banana")
+
+def test_greeks_match_quantlib_reference():
+    # Reference values generated once with QuantLib 1.x (AnalyticEuropeanEngine,
+    # Actual365Fixed, T = 146/365 = 0.4). Not imported by the project.
+    S, K, T, r, sigma = 42, 40, 0.4, 0.10, 0.20
+    assert delta(S, K, T, r, sigma, "call") == pytest.approx(0.7779218157285291, abs=1e-10)
+    assert delta(S, K, T, r, sigma, "put") == pytest.approx(-0.222078184271471, abs=1e-10)
+    assert gamma(S, K, T, r, sigma) == pytest.approx(0.056034630961036225, abs=1e-10)
