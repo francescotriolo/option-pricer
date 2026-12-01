@@ -13,3 +13,7 @@ def delta(S, K, T, r, sigma, option_type="call"):
 def gamma(S, K, T, r, sigma):
     d1, _ = compute_d1_d2(S, K, T, r, sigma)
     return (norm.pdf(d1)) / (sigma * S * sqrt(T))
+
+def vega(S, K, T, r, sigma):
+    d1, _ = compute_d1_d2(S, K, T, r, sigma)
+    return S*sqrt(T)*norm.pdf(d1)
