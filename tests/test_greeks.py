@@ -1,17 +1,29 @@
 import json
+import random
+from math import exp
 from pathlib import Path
 
 import pytest
-
-import random
 
 from bs_price import bs_price
 from greeks import delta, gamma, vega, theta
 from tests.grid import GRID, MONEYNESS
 
+LIMIT_K, LIMIT_T, LIMIT_R, LIMIT_SIGMA = 40, 0.5, 0.10, 0.20
+DISCOUNTED_INTEREST = LIMIT_R * LIMIT_K * exp(-LIMIT_R * LIMIT_T)
+
 REFERENCE_PATH = Path(__file__).parent / "data" / "quantlib_reference.json"
 with open(REFERENCE_PATH) as f:
     REFERENCE = json.load(f)["points"]
+
+def random_inputs(rng, r_range=(-0.01, 0.10)):
+    """Return (S, K, T, r, sigma) drawn from rng."""
+    S = rng.uniform(10, 200)
+    K = rng.uniform(10, 200)
+    T = rng.uniform(0.05, 3)
+    r = rng.uniform(*r_range)
+    sigma = rng.uniform(0.05, 1)
+    return S, K, T, r, sigma
 
 @pytest.mark.parametrize("K, T, r, sigma", GRID)
 @pytest.mark.parametrize("moneyness", MONEYNESS)
@@ -66,11 +78,7 @@ def test_call_put_delta_differ_by_one():
 def test_gamma_always_non_negative():
     rng = random.Random(0)
     for _ in range(1000):
-        S = rng.uniform(10, 200)
-        K = rng.uniform(10, 200)
-        T = rng.uniform(0.05, 3)
-        r = rng.uniform(-0.01, 0.10)
-        sigma = rng.uniform(0.05, 1)
+        S, K, T, r, sigma = random_inputs(rng)
         g = gamma(S, K, T, r, sigma)
         assert g >= 0, (S, K, T, r, sigma, g)
 
@@ -78,11 +86,7 @@ def test_delta_call_between_zero_and_one():
     rng = random.Random(0)
     option_type = "call"
     for _ in range(1000):
-        S = rng.uniform(10, 200)
-        K = rng.uniform(10, 200)
-        T = rng.uniform(0.05, 3)
-        r = rng.uniform(-0.01, 0.10)
-        sigma = rng.uniform(0.05, 1)
+        S, K, T, r, sigma = random_inputs(rng)
         d = delta(S, K, T, r, sigma, option_type)
         assert 0 <= d <= 1, d
 
@@ -90,11 +94,7 @@ def test_delta_put_between_minus_one_and_zero():
     rng = random.Random(0)
     option_type = "put"
     for _ in range(1000):
-        S = rng.uniform(10, 200)
-        K = rng.uniform(10, 200)
-        T = rng.uniform(0.05, 3)
-        r = rng.uniform(-0.01, 0.10)
-        sigma = rng.uniform(0.05, 1)
+        S, K, T, r, sigma = random_inputs(rng)
         d = delta(S, K, T, r, sigma, option_type)
         assert -1 <= d <= 0, d
 
@@ -115,11 +115,7 @@ def test_invalid_option_type_raises_delta():
 def test_vega_always_non_negative():
     rng = random.Random(0)
     for _ in range(1000):
-        S = rng.uniform(10, 200)
-        K = rng.uniform(10, 200)
-        T = rng.uniform(0.05, 3)
-        r = rng.uniform(-0.01, 0.10)
-        sigma = rng.uniform(0.05, 1)
+        S, K, T, r, sigma = random_inputs(rng)
         v = vega(S, K, T, r, sigma)
         assert v >= 0, (S, K, T, r, sigma, v)
 
@@ -128,25 +124,65 @@ def test_vega_near_zero_for_big_S_or_small_S(S):
     K, T, r, sigma = 40, 0.5, 0.10, 0.20
     assert vega(S, K, T, r, sigma) == pytest.approx(0, abs=1e-12)
 
+@pytest.mark.parametrize(
+        "option_type, S, expected", 
+        [
+            ("call", 200, -DISCOUNTED_INTEREST), 
+            ("put", 6, DISCOUNTED_INTEREST),
+        ],
+    )
+def test_theta_deep_in_the_money_limit(option_type, S, expected):
+    K, T, r, sigma = 40, 0.5, 0.10, 0.20
+    assert theta(S, K, T, r, sigma, option_type) == pytest.approx(expected, abs=1e-12)
+
+@pytest.mark.parametrize(
+        "option_type, S, expected", 
+        [
+            ("call", 6, 0), 
+            ("put", 200, 0),
+        ],
+    )
+def test_theta_deep_out_of_the_money_limit(option_type, S, expected):
+    K, T, r, sigma = 40, 0.5, 0.10, 0.20
+    assert theta(S, K, T, r, sigma, option_type) == pytest.approx(expected, abs=1e-12)
+
+def test_theta_is_homogeneous_of_degree_one():
+    rng = random.Random(0)
+    for _ in range(1000):
+        S, K, T, r, sigma = random_inputs(rng, r_range=(0, 0.10))
+        lam = rng.uniform(0.5, 5)
+        for option_type in ("call", "put"):
+            base = theta(S, K, T, r, sigma, option_type)
+            scaled = theta(lam*S, lam*K, T, r, sigma, option_type)
+            assert scaled == pytest.approx(lam * base, rel=1e-12, abs=1e-12), (S, K, T, r, sigma, lam, option_type)
+
+# def test_theta_call_non_positive_for_non_negative_rate
+
+# def test_theta_put_can_be_positive
+
+# def test_black_scholes_equation_holds
+
+# def test_theta_call_put_difference
+
 @pytest.mark.parametrize("row", REFERENCE)
-def test_delta_match_quantlib_reference(row):
+def test_delta_matches_quantlib_reference(row):
     # Reference values generated once with QuantLib 1.x (AnalyticEuropeanEngine,
     # Actual365Fixed, T = 146/365 = 0.4). Not imported by the project. Vega per 1.00 of sigma.
     got = delta(row["S"], row["K"], row["T"], row["r"], row["sigma"], row["option_type"])
     assert got == pytest.approx(row["delta"], rel=1e-12)
 
 @pytest.mark.parametrize("row", REFERENCE)
-def test_gamma_match_quantlib_reference(row):
+def test_gamma_matches_quantlib_reference(row):
     got = gamma(row["S"], row["K"], row["T"], row["r"], row["sigma"])
     assert got == pytest.approx(row["gamma"], rel=1e-12)
 
 @pytest.mark.parametrize("row", REFERENCE)
-def test_vega_match_quantlib_reference(row):
+def test_vega_matches_quantlib_reference(row):
     # Vega per 1.00 of sigma.
     got = vega(row["S"], row["K"], row["T"], row["r"], row["sigma"])
     assert got == pytest.approx(row["vega"], rel=1e-12)
 
 @pytest.mark.parametrize("row", REFERENCE)
-def test_theta_match_quantlib_reference(row):
+def test_theta_matches_quantlib_reference(row):
     got = theta(row["S"], row["K"], row["T"], row["r"], row["sigma"], row["option_type"])
     assert got == pytest.approx(row["theta"], rel=1e-12)

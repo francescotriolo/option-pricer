@@ -24,11 +24,11 @@ GREEK_KEY = "theta"          # key used in tests/data/quantlib_reference.json
 EPS_LIST = [1e-2, 1e-3, 1e-4, 1e-5, 1e-6, 1e-7]
 REL_FLOOR = 1e-2             # points with |analytic| below this are excluded from max rel error
 REFERENCE_PATH = Path("tests/data/quantlib_reference.json")
-
+LAM = 5
 
 def analytic(S, K, T, r, sigma, option_type):
     """Your closed-form Greek. Adapt the call if it has no option_type."""
-    return theta(S, K, T, r, sigma, option_type)
+    return theta(LAM*S, LAM*K, T, r, sigma, option_type)
 
 
 def numeric(S, K, T, r, sigma, option_type, eps):
@@ -38,11 +38,8 @@ def numeric(S, K, T, r, sigma, option_type, eps):
     second difference / eps**2, theta is -(V(T+eps) - V(T-eps)) / (2*eps).
     Mind the parentheses: / (2 * eps), not / 2 * eps.
     """
-    price_up = bs_price(S, K, T+eps, r, sigma, option_type)
-    price_down = bs_price(S, K, T-eps, r, sigma, option_type)
-    numeric = -(price_up - price_down) / (2*eps)
-    return numeric
-    raise NotImplementedError("write the oracle for your Greek here")
+
+    return LAM * theta(S, K, T, r, sigma, option_type)
 # ------------------------------------------------------------------
 
 
@@ -97,7 +94,6 @@ def main():
             print(f"max rel err   = {max_rel:.3e}")
             print(f"min |value|   = {min_abs_val:.3e}")
             print(f"worst point   = {worst}")
-
 
 if __name__ == "__main__":
     main()
