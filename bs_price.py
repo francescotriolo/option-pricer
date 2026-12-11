@@ -6,7 +6,7 @@ def compute_d1_d2(S, K, T, r, sigma):
 	d2 = d1 - sigma * sqrt(T)
 	return d1, d2
 
-def bs_price(S, K, T, r, sigma, option_type="call"):
+def bs_price(S, K, T, r, sigma, option_type):
 	d1, d2 = compute_d1_d2(S, K, T, r, sigma)
 	call = S * norm.cdf(d1) - K * exp(-r * T) * norm.cdf(d2)
 	if option_type == "call":

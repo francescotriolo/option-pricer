@@ -6,7 +6,7 @@ import pytest
 import random
 
 from bs_price import bs_price
-from greeks import delta, gamma, vega
+from greeks import delta, gamma, vega, theta
 from tests.grid import GRID, MONEYNESS
 
 REFERENCE_PATH = Path(__file__).parent / "data" / "quantlib_reference.json"
@@ -45,7 +45,18 @@ def test_vega_matches_finite_difference(K, T, r, sigma, moneyness, option_type):
     price_up = bs_price(S, K, T, r, sigma+eps, option_type)
     price_down = bs_price(S, K, T, r, sigma-eps, option_type)
     numeric = (price_up - price_down) / (2*eps)
-    assert vega(S, K, T, r, sigma) == pytest.approx(numeric, rel= 1e-6)
+    assert vega(S, K, T, r, sigma) == pytest.approx(numeric, rel=1e-6)
+
+@pytest.mark.parametrize("K, T, r, sigma", GRID)
+@pytest.mark.parametrize("moneyness", MONEYNESS)
+@pytest.mark.parametrize("option_type", ["call", "put"])
+def test_theta_matches_finite_difference(K, T, r, sigma, moneyness, option_type):
+    S = K * moneyness
+    eps = 1e-5
+    price_up = bs_price(S, K, T+eps, r, sigma, option_type)
+    price_down = bs_price(S, K, T-eps, r, sigma, option_type)
+    numeric = -(price_up - price_down) / (2*eps)
+    assert theta(S, K, T, r, sigma, option_type) == pytest.approx(numeric, abs=2e-7)
 
 def test_call_put_delta_differ_by_one():
     S, K, T, r, sigma = 42, 40, 0.5, 0.10, 0.20
@@ -134,3 +145,8 @@ def test_vega_match_quantlib_reference(row):
     # Vega per 1.00 of sigma.
     got = vega(row["S"], row["K"], row["T"], row["r"], row["sigma"])
     assert got == pytest.approx(row["vega"], rel=1e-12)
+
+@pytest.mark.parametrize("row", REFERENCE)
+def test_theta_match_quantlib_reference(row):
+    got = theta(row["S"], row["K"], row["T"], row["r"], row["sigma"], row["option_type"])
+    assert got == pytest.approx(row["theta"], rel=1e-12)
