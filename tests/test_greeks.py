@@ -182,7 +182,14 @@ def test_black_scholes_equation_holds(K, T, r, sigma, moneyness, option_type):
 
     assert residual == pytest.approx(0, abs=1e-12)
 
-# def test_theta_call_put_difference
+@pytest.mark.parametrize("K, T, r, sigma", GRID)
+@pytest.mark.parametrize("moneyness", MONEYNESS)
+def test_theta_call_put_difference(K, T, r, sigma, moneyness):
+    S = K * moneyness
+    call = theta(S, K, T, r, sigma, option_type="call")
+    put = theta(S, K, T, r, sigma, option_type="put")
+    expected = -r * K * exp(-r * T)
+    assert call - put == pytest.approx(expected, rel=1e-12)
 
 @pytest.mark.parametrize("row", REFERENCE)
 def test_delta_matches_quantlib_reference(row):

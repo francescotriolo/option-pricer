@@ -14,6 +14,7 @@ What it prints:
 import json
 from itertools import product
 from pathlib import Path
+from math import exp
 
 from bs_price import bs_price  # noqa: F401  (used by your numeric oracle)
 from greeks import theta, delta, gamma       # TODO: import the Greek(s) you need
@@ -27,13 +28,10 @@ REFERENCE_PATH = Path("tests/data/quantlib_reference.json")
 
 def analytic(S, K, T, r, sigma, option_type):
     """Your closed-form Greek. Adapt the call if it has no option_type."""
-    residual = (
-            theta(S, K, T, r, sigma, option_type)
-            + 0.5 * sigma**2 * S**2 * gamma(S, K, T, r, sigma)
-            + r * S * delta(S, K, T, r, sigma, option_type)
-            - r * bs_price(S, K, T, r, sigma, option_type)
-        )
-    return residual
+    call = theta(S, K, T, r, sigma, option_type="call")
+    put = theta(S, K, T, r, sigma, option_type="put")
+    
+    return call - put
 
 
 def numeric(S, K, T, r, sigma, option_type, eps):
@@ -44,7 +42,7 @@ def numeric(S, K, T, r, sigma, option_type, eps):
     Mind the parentheses: / (2 * eps), not / 2 * eps.
     """
 
-    return 0
+    return -r*K*exp(-r*T)
 # ------------------------------------------------------------------
 
 
