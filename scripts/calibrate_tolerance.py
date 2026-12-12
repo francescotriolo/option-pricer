@@ -16,7 +16,7 @@ from itertools import product
 from pathlib import Path
 
 from bs_price import bs_price  # noqa: F401  (used by your numeric oracle)
-from greeks import theta       # TODO: import the Greek(s) you need
+from greeks import theta, delta, gamma       # TODO: import the Greek(s) you need
 from tests.grid import GRID, MONEYNESS
 
 # ----------------------------- CONFIG -----------------------------
@@ -24,11 +24,16 @@ GREEK_KEY = "theta"          # key used in tests/data/quantlib_reference.json
 EPS_LIST = [1e-2, 1e-3, 1e-4, 1e-5, 1e-6, 1e-7]
 REL_FLOOR = 1e-2             # points with |analytic| below this are excluded from max rel error
 REFERENCE_PATH = Path("tests/data/quantlib_reference.json")
-LAM = 5
 
 def analytic(S, K, T, r, sigma, option_type):
     """Your closed-form Greek. Adapt the call if it has no option_type."""
-    return theta(LAM*S, LAM*K, T, r, sigma, option_type)
+    residual = (
+            theta(S, K, T, r, sigma, option_type)
+            + 0.5 * sigma**2 * S**2 * gamma(S, K, T, r, sigma)
+            + r * S * delta(S, K, T, r, sigma, option_type)
+            - r * bs_price(S, K, T, r, sigma, option_type)
+        )
+    return residual
 
 
 def numeric(S, K, T, r, sigma, option_type, eps):
@@ -39,7 +44,7 @@ def numeric(S, K, T, r, sigma, option_type, eps):
     Mind the parentheses: / (2 * eps), not / 2 * eps.
     """
 
-    return LAM * theta(S, K, T, r, sigma, option_type)
+    return 0
 # ------------------------------------------------------------------
 
 

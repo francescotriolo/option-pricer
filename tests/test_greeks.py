@@ -149,18 +149,38 @@ def test_theta_deep_out_of_the_money_limit(option_type, S, expected):
 def test_theta_is_homogeneous_of_degree_one():
     rng = random.Random(0)
     for _ in range(1000):
-        S, K, T, r, sigma = random_inputs(rng, r_range=(0, 0.10))
+        S, K, T, r, sigma = random_inputs(rng)
         lam = rng.uniform(0.5, 5)
         for option_type in ("call", "put"):
             base = theta(S, K, T, r, sigma, option_type)
             scaled = theta(lam*S, lam*K, T, r, sigma, option_type)
             assert scaled == pytest.approx(lam * base, rel=1e-12, abs=1e-12), (S, K, T, r, sigma, lam, option_type)
 
-# def test_theta_call_non_positive_for_non_negative_rate
+def test_theta_call_non_positive_for_non_negative_rate():
+    rng = random.Random(0)
+    for _ in range(1000):
+        S, K, T, r, sigma = random_inputs(rng, r_range=(0, 0.10))
+        value = theta(S, K, T, r, sigma, "call")
+        assert value <= 0, f"positive theta at {S=}, {K=} {T=}, {r=}, {sigma=}, {value=}"
 
-# def test_theta_put_can_be_positive
+def test_theta_put_can_be_positive():
+    S, K, T, r, sigma = 30, 40, 0.5, 0.10, 0.20
+    assert theta(S, K, T, r, sigma, "put") > 0
 
-# def test_black_scholes_equation_holds
+@pytest.mark.parametrize("K, T, r, sigma", GRID)
+@pytest.mark.parametrize("moneyness", MONEYNESS)
+@pytest.mark.parametrize("option_type", ["call", "put"])
+def test_black_scholes_equation_holds(K, T, r, sigma, moneyness, option_type):
+    S = K * moneyness
+
+    residual = (
+        theta(S, K, T, r, sigma, option_type)
+        + 0.5 * sigma**2 * S**2 * gamma(S, K, T, r, sigma)
+        + r * S * delta(S, K, T, r, sigma, option_type)
+        - r * bs_price(S, K, T, r, sigma, option_type)
+    )
+
+    assert residual == pytest.approx(0, abs=1e-12)
 
 # def test_theta_call_put_difference
 
