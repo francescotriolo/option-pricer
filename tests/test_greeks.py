@@ -7,10 +7,19 @@ import pytest
 
 from bs_price import bs_price
 from greeks import delta, gamma, vega, theta
+from oracles import fd_delta, fd_gamma, fd_vega, fd_theta
 from tests.grid import GRID, MONEYNESS
 
 LIMIT_K, LIMIT_T, LIMIT_R, LIMIT_SIGMA = 40, 0.5, 0.10, 0.20
 DISCOUNTED_INTEREST = LIMIT_R * LIMIT_K * exp(-LIMIT_R * LIMIT_T)
+
+FD_CASES = [
+    # (name, analytic, oracle, eps, tolerance)
+    ("delta", delta, fd_delta, 1e-4, {"abs": 1e-8}),
+    ("gamma", lambda S, K, T, r, sigma, option_type: gamma(S, K, T, r, sigma), fd_gamma, 0.01, {"abs": 1e-6}),
+    ("vega", lambda S, K, T, r, sigma, option_type: vega(S, K, T, r, sigma), fd_vega, 2e-6, {"rel": 1e-6}),
+    ("theta", theta, fd_theta, 1e-5, {"abs": 2e-7})
+]
 
 REFERENCE_PATH = Path(__file__).parent / "data" / "quantlib_reference.json"
 with open(REFERENCE_PATH) as f:
@@ -25,50 +34,15 @@ def random_inputs(rng, r_range=(-0.01, 0.10)):
     sigma = rng.uniform(0.05, 1)
     return S, K, T, r, sigma
 
+@pytest.mark.parametrize("name, analytic, oracle, eps, tol", FD_CASES, ids=[name[0] for name in FD_CASES])
 @pytest.mark.parametrize("K, T, r, sigma", GRID)
 @pytest.mark.parametrize("moneyness", MONEYNESS)
 @pytest.mark.parametrize("option_type", ["call", "put"])
-def test_delta_matches_finite_difference(K, T, r, sigma, moneyness, option_type):
+def test_greek_matches_finite_difference(name, analytic, oracle, eps, tol, K, T, r, sigma, moneyness, option_type):
     S = K * moneyness
-    eps = 1e-4
-    price_up = bs_price(S+eps, K, T, r, sigma, option_type)
-    price_down = bs_price(S-eps, K, T, r, sigma, option_type)
-    numeric = (price_up - price_down) / (2 * eps)
-    assert delta(S, K, T, r, sigma, option_type) == pytest.approx(numeric, abs=1e-8)
-
-@pytest.mark.parametrize("K, T, r, sigma", GRID)
-@pytest.mark.parametrize("moneyness", MONEYNESS)
-@pytest.mark.parametrize("option_type", ["call", "put"])
-def test_gamma_matches_finite_difference(K, T, r, sigma, moneyness, option_type):
-    S = K * moneyness
-    eps = 0.01
-    price_up = bs_price(S+eps, K, T, r, sigma, option_type)
-    price_down = bs_price(S-eps, K, T, r, sigma, option_type)
-    price_mid = bs_price(S, K, T, r, sigma, option_type)
-    numeric = (price_up - 2*price_mid + price_down) / (eps**2)
-    assert gamma(S, K, T, r, sigma) == pytest.approx(numeric, abs=1e-6)
-
-@pytest.mark.parametrize("K, T, r, sigma", GRID)
-@pytest.mark.parametrize("moneyness", MONEYNESS)
-@pytest.mark.parametrize("option_type", ["call", "put"])
-def test_vega_matches_finite_difference(K, T, r, sigma, moneyness, option_type):
-    S = K * moneyness
-    eps = 2e-6
-    price_up = bs_price(S, K, T, r, sigma+eps, option_type)
-    price_down = bs_price(S, K, T, r, sigma-eps, option_type)
-    numeric = (price_up - price_down) / (2*eps)
-    assert vega(S, K, T, r, sigma) == pytest.approx(numeric, rel=1e-6)
-
-@pytest.mark.parametrize("K, T, r, sigma", GRID)
-@pytest.mark.parametrize("moneyness", MONEYNESS)
-@pytest.mark.parametrize("option_type", ["call", "put"])
-def test_theta_matches_finite_difference(K, T, r, sigma, moneyness, option_type):
-    S = K * moneyness
-    eps = 1e-5
-    price_up = bs_price(S, K, T+eps, r, sigma, option_type)
-    price_down = bs_price(S, K, T-eps, r, sigma, option_type)
-    numeric = -(price_up - price_down) / (2*eps)
-    assert theta(S, K, T, r, sigma, option_type) == pytest.approx(numeric, abs=2e-7)
+    expected = oracle(S, K, T, r, sigma, option_type, eps)
+    actual = analytic(S, K, T, r, sigma, option_type)
+    assert actual == pytest.approx(expected, **tol)
 
 def test_call_put_delta_differ_by_one():
     S, K, T, r, sigma = 42, 40, 0.5, 0.10, 0.20
