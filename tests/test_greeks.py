@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 
 from bs_price import bs_price
-from greeks import delta, gamma, vega, theta
-from oracles import fd_delta, fd_gamma, fd_vega, fd_theta
+from greeks import delta, gamma, vega, theta, rho
+from oracles import fd_delta, fd_gamma, fd_vega, fd_theta, fd_rho
 from tests.grid import GRID, MONEYNESS
 
 LIMIT_K, LIMIT_T, LIMIT_R, LIMIT_SIGMA = 40, 0.5, 0.10, 0.20
@@ -18,7 +18,8 @@ FD_CASES = [
     ("delta", delta, fd_delta, 1e-4, {"abs": 1e-8}),
     ("gamma", lambda S, K, T, r, sigma, option_type: gamma(S, K, T, r, sigma), fd_gamma, 0.01, {"abs": 1e-6}),
     ("vega", lambda S, K, T, r, sigma, option_type: vega(S, K, T, r, sigma), fd_vega, 2e-6, {"rel": 1e-6}),
-    ("theta", theta, fd_theta, 1e-5, {"abs": 2e-7})
+    ("theta", theta, fd_theta, 1e-5, {"abs": 2e-7}),
+    ("rho", rho, fd_rho, 2e-6, {"rel": 3e-6})
 ]
 
 REFERENCE_PATH = Path(__file__).parent / "data" / "quantlib_reference.json"
@@ -187,3 +188,8 @@ def test_vega_matches_quantlib_reference(row):
 def test_theta_matches_quantlib_reference(row):
     got = theta(row["S"], row["K"], row["T"], row["r"], row["sigma"], row["option_type"])
     assert got == pytest.approx(row["theta"], rel=1e-12)
+
+@pytest.mark.parametrize("row", REFERENCE)
+def test_rho_matches_quantlib_reference(row):
+    got = rho(row["S"], row["K"], row["T"], row["r"], row["sigma"], row["option_type"])
+    assert got == pytest.approx(row["rho"], rel=1e-12)

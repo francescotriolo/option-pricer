@@ -17,22 +17,18 @@ from pathlib import Path
 from math import exp
 
 from bs_price import bs_price  # noqa: F401  (used by your numeric oracle)
-from greeks import theta, delta, gamma       # TODO: import the Greek(s) you need
+from greeks import theta, delta, gamma, rho       # TODO: import the Greek(s) you need
 from tests.grid import GRID, MONEYNESS
 
 # ----------------------------- CONFIG -----------------------------
-GREEK_KEY = "theta"          # key used in tests/data/quantlib_reference.json
-EPS_LIST = [1e-2, 1e-3, 1e-4, 1e-5, 1e-6, 1e-7]
+GREEK_KEY = "rho"          # key used in tests/data/quantlib_reference.json
+EPS_LIST = [1e-2, 1e-3, 1e-4, 1e-5, 1e-6, 2e-6, 3e-6, 1e-7]
 REL_FLOOR = 1e-2             # points with |analytic| below this are excluded from max rel error
 REFERENCE_PATH = Path("tests/data/quantlib_reference.json")
 
 def analytic(S, K, T, r, sigma, option_type):
     """Your closed-form Greek. Adapt the call if it has no option_type."""
-    call = theta(S, K, T, r, sigma, option_type="call")
-    put = theta(S, K, T, r, sigma, option_type="put")
-    
-    return call - put
-
+    return rho(S, K, T, r, sigma, option_type)
 
 def numeric(S, K, T, r, sigma, option_type, eps):
     """Finite-difference oracle built ONLY from bs_price (never from your Greek).
@@ -41,8 +37,10 @@ def numeric(S, K, T, r, sigma, option_type, eps):
     second difference / eps**2, theta is -(V(T+eps) - V(T-eps)) / (2*eps).
     Mind the parentheses: / (2 * eps), not / 2 * eps.
     """
-
-    return -r*K*exp(-r*T)
+    price_up = bs_price(S, K, T, r+eps, sigma, option_type)
+    price_down = bs_price(S, K, T, r-eps, sigma, option_type)
+    numeric = (price_up - price_down) / (2*eps)
+    return numeric
 # ------------------------------------------------------------------
 
 

@@ -24,3 +24,9 @@ def fd_theta(S, K, T, r, sigma, option_type, eps):
     price_down = bs_price(S, K, T-eps, r, sigma, option_type)
     numeric = -(price_up - price_down) / (2*eps)
     return numeric
+
+def fd_rho(S, K, T, r, sigma, option_type, eps):
+    price_up = bs_price(S, K, T, r+eps, sigma, option_type)
+    price_down = bs_price(S, K, T, r-eps, sigma, option_type)
+    numeric = (price_up - price_down) / (2*eps)
+    return numeric
