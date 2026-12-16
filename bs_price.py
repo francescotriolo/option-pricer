@@ -7,12 +7,20 @@ def compute_d1_d2(S, K, T, r, sigma):
 	return d1, d2
 
 def bs_price(S, K, T, r, sigma, option_type):
-	d1, d2 = compute_d1_d2(S, K, T, r, sigma)
-	call = S * norm.cdf(d1) - K * exp(-r * T) * norm.cdf(d2)
-	if option_type == "call":
-		return call
-	elif option_type == "put":
-		return call - (S - K * exp(-r * T))
+	if T == 0:
+		if option_type == "call":
+			return max(S-K, 0)
+		if option_type == "put":
+			return max(K-S, 0)
+		else:
+			raise ValueError("option_type must be 'call' or 'put'")
 	else:
-		raise ValueError("option_type must be 'call' or 'put'")
+		d1, d2 = compute_d1_d2(S, K, T, r, sigma)
+		call = S * norm.cdf(d1) - K * exp(-r * T) * norm.cdf(d2)
+		if option_type == "call":
+			return call
+		elif option_type == "put":
+			return call - (S - K * exp(-r * T))
+		else:
+			raise ValueError("option_type must be 'call' or 'put'")
 	

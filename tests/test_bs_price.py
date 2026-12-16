@@ -34,3 +34,19 @@ def test_put_matches_direct_formula(S, K, T, r, sigma):
 def test_invalid_option_type_raises():
     with pytest.raises(ValueError):
         bs_price(42, 40, 0.5, 0.10, 0.20, "banana")
+
+@pytest.mark.parametrize("S, option_type, expected", [
+    (40, "call", 0),
+    (40, "put", 0),
+    (42, "call", 2),
+    (42, "put", 0),
+    (35, "call", 0),
+    (35, "put", 5),
+])
+def test_price_at_expiry_is_payoff(S, option_type, expected):
+    price = bs_price(S=S, K=40, T=0, r=0.10, sigma=0.20, option_type=option_type)
+    assert price == pytest.approx(expected, abs=1e-12)
+
+def test_invalid_option_type_raises_at_expiry():
+    with pytest.raises(ValueError):
+        bs_price(S=42, K=40, T=0, r=0.10, sigma=0.20, option_type="cal")
