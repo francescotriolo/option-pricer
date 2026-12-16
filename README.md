@@ -1,5 +1,5 @@
 # Option Pricer
-![tests](https://github.com/francescotriolo/option_pricer/actions/workflows/tests.yml/badge.svg)
+![tests](https://github.com/francescotriolo/option-pricer/actions/workflows/tests.yml/badge.svg)
 
 A Black-Scholes pricer for European calls and puts, with analytic Greeks, built from scratch to understand how an option's price responds to changes in the market. It is a learning project, not production software: it ignores dividends and market data, and some edge cases are still unhandled (see Limits). Within its model, the numbers are checked against independent sources (see below).
 
@@ -13,7 +13,7 @@ Requires Python 3.12. Set up a virtual environment and install the dependencies:
 
 ```bash
 git clone https://github.com/francescotriolo/option-pricer.git
-cd option_pricer
+cd option-pricer
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
