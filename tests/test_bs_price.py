@@ -50,3 +50,35 @@ def test_price_at_expiry_is_payoff(S, option_type, expected):
 def test_invalid_option_type_raises_at_expiry():
     with pytest.raises(ValueError):
         bs_price(S=42, K=40, T=0, r=0.10, sigma=0.20, option_type="cal")
+
+@pytest.mark.parametrize("S, sigma, option_type, expected", [
+    (38.04917698002856, 0, "call", 0),
+    (38.04917698002856, 0, "put", 0),
+    (42, 0, "call", 3.9508230199714376),
+    (42, 0, "put", 0),
+    (35, 0, "call", 0),
+    (35, 0, "put", 3.0491769800285624),
+    (42, 1e-6, "call", 3.9508230199714376),
+    (42, 1e-6, "put", 0),
+    (35, 1e-6, "call", 0),
+    (35, 1e-6, "put", 3.0491769800285624),
+])
+def test_price_with_zero_and_near_zero_volatility(S, sigma, option_type, expected):
+    price = bs_price(S=S, K=40, T=0.5, r=0.10, sigma=sigma, option_type=option_type)
+    assert price == pytest.approx(expected, abs=1e-12)
+
+def test_invalid_option_type_raises_at_zero_volatility():
+    with pytest.raises(ValueError):
+        bs_price(S=42, K=40, T=0.5, r=0.10, sigma=0, option_type="cal")
+
+@pytest.mark.parametrize("S, option_type, expected", [
+    (40, "call", 0),
+    (40, "put", 0),
+    (42, "call", 2),
+    (42, "put", 0),
+    (35, "call", 0),
+    (35, "put", 5),
+])
+def test_price_with_zero_volatility_at_expiry_is_payoff(S, option_type, expected):
+    price = bs_price(S=S, K=40, T=0, r=0.10, sigma=0, option_type=option_type)
+    assert price == pytest.approx(expected, abs=1e-12)
