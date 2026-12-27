@@ -1,6 +1,7 @@
 import json
-import QuantLib as ql
 from itertools import product
+
+import QuantLib as ql
 
 today = ql.Date(15, 1, 2026)
 ql.Settings.instance().evaluationDate = today

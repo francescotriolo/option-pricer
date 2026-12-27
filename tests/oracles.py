@@ -1,5 +1,6 @@
 from bs_price import bs_price
 
+
 def fd_delta(S, K, T, r, sigma, option_type, eps):
     price_up = bs_price(S+eps, K, T, r, sigma, option_type)
     price_down = bs_price(S-eps, K, T, r, sigma, option_type)

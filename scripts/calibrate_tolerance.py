@@ -16,7 +16,7 @@ from itertools import product
 from pathlib import Path
 
 from bs_price import bs_price  # noqa: F401  (used by your numeric oracle)
-from greeks import rho       # TODO: import the Greek(s) you need
+from greeks import rho  # TODO: import the Greek(s) you need
 from tests.grid import GRID, MONEYNESS
 
 # ----------------------------- CONFIG -----------------------------
