@@ -75,7 +75,8 @@ Most blind spots are covered by another technique; what no check covers is the m
 ## Roadmap
 - [x] Greeks (delta, gamma, vega, theta, rho)
 - [x] Numerical check of the Black-Scholes equation
-- [ ] Edge cases (T = 0, sigma = 0) and input validation
+- [x] Edge cases for the price (`T = 0`, `sigma = 0`) and input validation
+- [ ] Greeks at `T = 0` and `sigma = 0`
 - [ ] Monte Carlo pricing
 - [ ] Binomial tree (American options)
 - [ ] Implied volatility
