@@ -1,7 +1,16 @@
-import pytest
+import json
 from math import exp
+from pathlib import Path
+
+import pytest
 from scipy.stats import norm
+
 from bs_price import bs_price, compute_d1_d2
+from tests.cases import INVALID_INPUTS
+
+REFERENCE_PATH = Path(__file__).parent / "data" / "quantlib_reference.json"
+with open(REFERENCE_PATH) as f:
+    REFERENCE = json.load(f)["points"]
 
 def test_hull_call():
     price = bs_price(42, 40, 0.5, 0.10, 0.20, "call")
@@ -82,3 +91,10 @@ def test_invalid_option_type_raises_at_zero_volatility():
 def test_price_with_zero_volatility_at_expiry_is_payoff(S, option_type, expected):
     price = bs_price(S=S, K=40, T=0, r=0.10, sigma=0, option_type=option_type)
     assert price == pytest.approx(expected, abs=1e-12)
+
+@pytest.mark.parametrize("overrides, bad_arg", INVALID_INPUTS)
+def test_invalid_inputs_raises(overrides, bad_arg):
+    params = dict(S=42, K=40, T=0.5, r=0.10, sigma=0.20, option_type="call")
+    params.update(overrides)
+    with pytest.raises(ValueError, match=bad_arg):
+        bs_price(**params)

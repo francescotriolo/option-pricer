@@ -6,9 +6,10 @@ from pathlib import Path
 import pytest
 
 from bs_price import bs_price
-from greeks import delta, gamma, vega, theta, rho
-from oracles import fd_delta, fd_gamma, fd_vega, fd_theta, fd_rho
+from greeks import delta, gamma, rho, theta, vega
+from tests.cases import INVALID_INPUTS
 from tests.grid import GRID, MONEYNESS
+from tests.oracles import fd_delta, fd_gamma, fd_rho, fd_theta, fd_vega
 
 LIMIT_K, LIMIT_T, LIMIT_R, LIMIT_SIGMA = 40, 0.5, 0.10, 0.20
 DISCOUNTED_INTEREST = LIMIT_R * LIMIT_K * exp(-LIMIT_R * LIMIT_T)
@@ -21,6 +22,16 @@ FD_CASES = [
     ("theta", theta, fd_theta, 1e-5, {"abs": 2e-7}),
     ("rho", rho, fd_rho, 2e-6, {"rel": 3e-6})
 ]
+
+GREEK_FUNCTIONS = [
+    ("delta", delta, True),
+    ("gamma", gamma, False),
+    ("vega", vega, False),
+    ("theta", theta, True),
+    ("rho", rho, True),
+]
+
+TYPED_GREEKS = [delta, theta, rho]
 
 REFERENCE_PATH = Path(__file__).parent / "data" / "quantlib_reference.json"
 with open(REFERENCE_PATH) as f:
@@ -83,9 +94,13 @@ def test_delta_near_zero_for_small_S():
     S = 8       # d1 ≈ -11.0, so N(d1) is approximately 0
     assert delta(S, K, T, r, sigma, "call") == pytest.approx(0, abs=1e-12)
 
-def test_invalid_option_type_raises_delta():
-    with pytest.raises(ValueError):
-        delta(42, 40, 0.5, 0.10, 0.20, "banana")
+@pytest.mark.parametrize("func", TYPED_GREEKS)
+@pytest.mark.parametrize("overrides", [{}, {"T": 0}, {"sigma": 0}])
+def test_greeks_rejects_invalid_option_type(func, overrides):
+    params = dict(S=42, K=40, T=0.5, r=0.10, sigma=0.20, option_type="cal")
+    params.update(overrides)
+    with pytest.raises(ValueError, match="option_type"):
+        func(**params)
 
 def test_vega_always_non_negative():
     rng = random.Random(0)
@@ -155,7 +170,7 @@ def test_black_scholes_equation_holds(K, T, r, sigma, moneyness, option_type):
         - r * bs_price(S, K, T, r, sigma, option_type)
     )
 
-    assert residual == pytest.approx(0, abs=1e-12)
+    assert residual == pytest.approx(0, abs=3e-13)
 
 @pytest.mark.parametrize("K, T, r, sigma", GRID)
 @pytest.mark.parametrize("moneyness", MONEYNESS)
@@ -165,6 +180,16 @@ def test_theta_call_put_difference(K, T, r, sigma, moneyness):
     put = theta(S, K, T, r, sigma, option_type="put")
     expected = -r * K * exp(-r * T)
     assert call - put == pytest.approx(expected, rel=1e-12)
+
+@pytest.mark.parametrize("name, func, has_type", GREEK_FUNCTIONS)
+@pytest.mark.parametrize("overrides, bad_arg", INVALID_INPUTS)
+def test_greek_rejects_invalid_inputs(name, func, has_type, overrides, bad_arg):
+    params = dict(S=42, K=40, T=0.5, r=0.10, sigma=0.20)
+    if has_type:
+        params["option_type"] = "call"
+    params.update(overrides)
+    with pytest.raises(ValueError, match=bad_arg):
+        func(**params)
 
 @pytest.mark.parametrize("row", REFERENCE)
 def test_delta_matches_quantlib_reference(row):
@@ -193,3 +218,8 @@ def test_theta_matches_quantlib_reference(row):
 def test_rho_matches_quantlib_reference(row):
     got = rho(row["S"], row["K"], row["T"], row["r"], row["sigma"], row["option_type"])
     assert got == pytest.approx(row["rho"], rel=1e-12)
+
+@pytest.mark.parametrize("row", REFERENCE)
+def test_price_matches_quantlib_reference(row):
+    got = bs_price(row["S"],row["K"], row["T"], row["r"], row["sigma"], row["option_type"])
+    assert got == pytest.approx(row["npv"], rel=1e-12)
