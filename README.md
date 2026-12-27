@@ -7,6 +7,7 @@ A Black-Scholes pricer for European calls and puts, with analytic Greeks, built 
 - Black-Scholes pricing for European calls and puts (`bs_price.py`)
 - Analytic Greeks (`greeks.py`), returned in raw units: vega per 1.00 of sigma, theta per year, rho per 1.00 of r
 - Every Greek is checked against finite differences, QuantLib reference values, limiting cases and the Black-Scholes equation itself
+- Input validation (`ValueError` on non-positive `S` or `K`, negative `T` or `sigma`, unknown `option_type`) and explicit handling of `T = 0` and `sigma = 0` in the price
 
 ## Usage
 Requires Python 3.12. Set up a virtual environment and install the dependencies:
@@ -47,7 +48,7 @@ Five checks, each with a known blind spot.
 | Technique | What it catches | What it misses |
 |---|---|---|
 | Finite differences | Wrong Greek formulas: each analytic Greek is compared with a numerical derivative of the price | Errors in the price itself (the oracle is built from it); bugs that stay hidden at unlucky parameter points (e.g. r = σ²/2) |
-| QuantLib reference values | Implementation errors, via an independent implementation that shares none of my code | Anything outside the model (both use Black-Scholes); only 5 reference points |
+| QuantLib reference values | Implementation errors in prices and Greeks, via an independent implementation that shares none of my code | Anything outside the model (both use Black-Scholes); only 5 reference points |
 | Deep ITM/OTM limits | Wrong signs, missing discount factors | Errors in constant factors (e.g. a missing 2) |
 | Homogeneity | Missing S or K in a formula | Constant factors, swapped d1/d2 |
 | Black-Scholes equation | Greeks that don't fit together | Not independent for theta (theta was derived from the same equation) |
@@ -58,11 +59,15 @@ Test tolerances are measured, not guessed: a dedicated script computes the maxim
 
 I also tampered with the formulas on purpose, writing down which tests should turn red before running them. For example, removing the factor 2 in theta turned the finite-difference, QuantLib and Black-Scholes-equation tests red, while the limit and homogeneity tests stayed green, as the table predicts.
 
+Input validation has its own tests: every invalid parameter is checked, including combinations with `T = 0` and `sigma = 0`, to make sure the validation runs before any division by zero.
+
 Most blind spots are covered by another technique; what no check covers is the model itself (see Limits).
 
 ## Limits
-- T = 0 and sigma = 0 are not handled yet (division by zero)
-- No validation of the inputs (e.g. negative T or S ≤ 0)
+- Greeks at `T = 0` or `sigma = 0` are not handled (division by zero), even though the price is
+- `r` is not validated (it can legitimately be negative)
+- `nan` inputs pass validation, because every comparison with `nan` is false
+- `option_type` is case-sensitive (`"Call"` is rejected)
 - Constant volatility (no smile) and constant interest rate
 - No dividends
 - European options only
