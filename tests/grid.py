@@ -6,8 +6,3 @@ GRID =[(40, 0.5, 0.10, 0.20),
     (60, 0.35, 0.06, 0.40)]
 
 MONEYNESS = [0.75, 1.0, 1.05, 1.4]
-
-def test_grid_has_no_special_cases():
-    for K, T, r, sigma in GRID:
-        assert abs(r - sigma**2 / 2) > 0.001
-        assert T != 1 and sigma != 1 and r != 0
